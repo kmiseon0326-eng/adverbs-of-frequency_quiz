@@ -1,0 +1,186 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adverbs of Frequency Quiz</title>
+    <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background: linear-gradient(to bottom, #b3e5fc, #fce4ec);
+            font-family: 'Comic Neue', sans-serif;
+        }
+        #submit-btn, #next-btn {
+            transition: transform 0.2s ease-in-out;
+        }
+        #submit-btn:hover, #next-btn:hover {
+            transform: scale(1.05);
+        }
+        #answer-input {
+            transition: all 0.2s ease-in-out;
+        }
+        #answer-input:focus {
+            border-color: #ff6f61;
+            box-shadow: 0 0 8px rgba(255, 111, 97, 0.5);
+            outline: none;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen">
+    <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-lg mx-4">
+        <h1 class="text-3xl font-bold text-center text-blue-600 mb-6">Adverbs of Frequency Quiz</h1>
+        <p class="text-center text-gray-700 mb-6 text-lg">Unscramble the sentence and type your answer!</p>
+        <div id="quiz-container" class="space-y-6">
+            <div id="question" class="text-xl font-semibold text-center text-gray-800"></div>
+            <input id="answer-input" type="text" class="w-full p-3 border-2 border-gray-200 rounded-xl shadow-sm focus:border-coral-500" placeholder="Type your answer here">
+            <button id="submit-btn" class="w-full bg-coral-500 text-white p-3 rounded-xl hover:bg-coral-600 flex items-center justify-center gap-2">Submit 🚀</button>
+            <div id="feedback" class="text-center text-xl font-medium"></div>
+            <button id="next-btn" class="w-full bg-coral-500 text-white p-3 rounded-xl hover:bg-coral-600 flex items-center justify-center gap-2 hidden">Next Question 🔄</button>
+        </div>
+        <div id="score" class="text-center mt-6 text-xl font-bold text-blue-600"></div>
+    </div>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'coral-500': '#ff6f61',
+                        'coral-600': '#e55a50'
+                    }
+                }
+            }
+        }
+
+        const quizData = [
+            { question: "I run always fast", answer: "I always run fast." },
+            { question: "is the cat hungry often", answer: "The cat is often hungry." },
+            { question: "she plays games sometimes", answer: "She sometimes plays games." },
+            { question: "we late are never", answer: "We are never late." },
+            { question: "he eats cake usually", answer: "He usually eats cake." },
+            { question: "the dog is tired rarely", answer: "The dog is rarely tired." },
+            { question: "they go home always", answer: "They always go home." },
+            { question: "it hot is often", answer: "It is often hot." },
+            { question: "you help sometimes me", answer: "You sometimes help me." },
+            { question: "the boy wrong is never", answer: "The boy is never wrong." },
+            { question: "the kids sing rarely", answer: "The kids rarely sing." },
+            { question: "mom forgets always", answer: "Mom always forgets." },
+            { question: "she sad is sometimes", answer: "She is sometimes sad." },
+            { question: "he usually is kind", answer: "He is usually kind." },
+            { question: "we watch TV never", answer: "We never watch TV." },
+            { question: "the girl happy is often", answer: "The girl is often happy." },
+            { question: "it rains here sometimes", answer: "It sometimes rains here." },
+            { question: "you right are always", answer: "You are always right." },
+            { question: "the cat home is rarely", answer: "The cat is rarely home." },
+            { question: "they fun are never", answer: "They are never fun." }
+        ];
+
+        let currentQuestion = 0;
+        let score = 0;
+
+        const questionElement = document.getElementById('question');
+        const answerInput = document.getElementById('answer-input');
+        const submitBtn = document.getElementById('submit-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const feedbackElement = document.getElementById('feedback');
+        const scoreElement = document.getElementById('score');
+
+        function loadQuestion() {
+            if (currentQuestion < quizData.length) {
+                questionElement.textContent = `Question ${currentQuestion + 1}: ${quizData[currentQuestion].question}`;
+                answerInput.value = '';
+                feedbackElement.textContent = '';
+                submitBtn.classList.remove('hidden');
+                nextBtn.classList.add('hidden');
+                answerInput.focus();
+            } else {
+                questionElement.textContent = 'Quiz Complete!';
+                answerInput.classList.add('hidden');
+                submitBtn.classList.add('hidden');
+                nextBtn.classList.add('hidden');
+                scoreElement.textContent = `Final Score: ${score} out of ${quizData.length}`;
+            }
+        }
+
+        function checkAnswer() {
+            const userAnswer = answerInput.value.trim();
+            const correctAnswer = quizData[currentQuestion].answer;
+            if (userAnswer.toLowerCase() === correctAnswer.toLowerCase()) {
+                feedbackElement.textContent = 'Correct! Great job! 😊';
+                feedbackElement.classList.remove('text-red-500');
+                feedbackElement.classList.add('text-green-500');
+                score++;
+            } else {
+                feedbackElement.textContent = `Oops! The correct answer is: ${correctAnswer} ❌`;
+                feedbackElement.classList.remove('text-green-500');
+                feedbackElement.classList.add('text-red-500');
+            }
+            scoreElement.textContent = `Score: ${score} / ${quizData.length}`;
+            submitBtn.classList.add('hidden');
+            nextBtn.classList.remove('hidden');
+        }
+
+        submitBtn.addEventListener('click', () => {
+            if (answerInput.value.trim() !== '') {
+                checkAnswer();
+            } else {
+                feedbackElement.textContent = 'Please type an answer! ❌';
+                feedbackElement.classList.add('text-red-500');
+            }
+        });
+
+        answerInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && answerInput.value.trim() !== '') {
+                checkAnswer();
+            }
+        });
+
+        nextBtn.addEventListener('click', () => {
+            currentQuestion++;
+            loadQuestion();
+        });
+
+        loadQuestion();
+    </script>
+</body>
+</html>
